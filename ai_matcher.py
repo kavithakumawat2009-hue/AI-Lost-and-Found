@@ -2,49 +2,34 @@ import math
 import re
 from collections import Counter
 from datetime import datetime
-from PIL import Image
+from PIL import Image, ImageStat
 
-
-STOP_WORDS = {
+STOP_WORDS = frozenset({
     "a", "an", "the", "and", "or", "but", "in", "on", "at", "to", "for",
     "of", "with", "by", "is", "was", "it", "my", "i", "lost", "found", "near"
-}
+})
+WORD_PATTERN = re.compile(r"[a-z0-9]+")
 
 
 def extract_image_signature(image_path):
-    """
-    Uses Pillow (PIL) to resize the image and extract a normalized
-    RGB color & brightness signature string.
-    """
+    """Uses Pillow C-accelerated ImageStat to extract RGB color & brightness signature."""
     if not image_path:
         return None
     try:
         with Image.open(image_path) as img:
-            img = img.convert("RGB").resize((64, 64))
-            pixels = list(img.getdata())
-            total_pixels = len(pixels)
-
-            avg_r = sum(p[0] for p in pixels) / total_pixels
-            avg_g = sum(p[1] for p in pixels) / total_pixels
-            avg_b = sum(p[2] for p in pixels) / total_pixels
-
-            center_crop = img.crop((16, 16, 48, 48))
-            c_pixels = list(center_crop.getdata())
-            c_total = len(c_pixels)
-            c_r = sum(p[0] for p in c_pixels) / c_total
-            c_g = sum(p[1] for p in c_pixels) / c_total
-            c_b = sum(p[2] for p in c_pixels) / c_total
-
-            return f"{avg_r:.1f},{avg_g:.1f},{avg_b:.1f},{c_r:.1f},{c_g:.1f},{c_b:.1f}"
+            rgb_img = img.convert("RGB").resize((64, 64))
+            full_mean = ImageStat.Stat(rgb_img).mean[:3]
+            center_mean = ImageStat.Stat(rgb_img.crop((16, 16, 48, 48))).mean[:3]
+            return (
+                f"{full_mean[0]:.1f},{full_mean[1]:.1f},{full_mean[2]:.1f},"
+                f"{center_mean[0]:.1f},{center_mean[1]:.1f},{center_mean[2]:.1f}"
+            )
     except Exception:
         return None
 
 
 def compute_image_similarity(sig1, sig2):
-    """
-    Computes visual similarity (0.0 to 1.0) between two image signatures
-    using Euclidean distance in 6D RGB color space.
-    """
+    """Computes visual similarity (0.0 to 1.0) in 6D RGB color space."""
     if not sig1 or not sig2:
         return None
     try:
@@ -59,14 +44,11 @@ def compute_image_similarity(sig1, sig2):
 
 
 def tokenize(text):
-    words = re.findall(r"[a-z0-9]+", text.lower())
-    return [w for w in words if w not in STOP_WORDS and len(w) > 1]
+    return [w for w in WORD_PATTERN.findall(text.lower()) if w not in STOP_WORDS and len(w) > 1]
 
 
 def compute_text_similarity(text1, text2):
-    """
-    Computes cosine similarity between two item descriptions/titles.
-    """
+    """Computes cosine similarity between two item descriptions/titles."""
     tokens1 = tokenize(text1)
     tokens2 = tokenize(text2)
     if not tokens1 or not tokens2:
@@ -74,11 +56,11 @@ def compute_text_similarity(text1, text2):
 
     vec1 = Counter(tokens1)
     vec2 = Counter(tokens2)
-    common = set(vec1.keys()) & set(vec2.keys())
+    common = vec1.keys() & vec2.keys()
 
     dot_product = sum(vec1[w] * vec2[w] for w in common)
-    mag1 = math.sqrt(sum(v ** 2 for v in vec1.values()))
-    mag2 = math.sqrt(sum(v ** 2 for v in vec2.values()))
+    mag1 = math.sqrt(sum(v * v for v in vec1.values()))
+    mag2 = math.sqrt(sum(v * v for v in vec2.values()))
 
     if mag1 == 0 or mag2 == 0:
         return 0.0
@@ -86,9 +68,7 @@ def compute_text_similarity(text1, text2):
 
 
 def compute_location_similarity(loc1, loc2):
-    """
-    Compares location strings (exact match or shared landmarks/words).
-    """
+    """Compares location strings (exact match or shared landmarks/words)."""
     l1 = loc1.strip().lower()
     l2 = loc2.strip().lower()
     if l1 == l2:
@@ -100,15 +80,11 @@ def compute_location_similarity(loc1, loc2):
     t2 = set(tokenize(l2))
     if not t1 or not t2:
         return 0.0
-    overlap = len(t1 & t2) / len(t1 | t2)
-    return round(overlap, 4)
+    return round(len(t1 & t2) / len(t1 | t2), 4)
 
 
 def compute_time_similarity(lost_time_str, found_time_str):
-    """
-    Evaluates timestamp compatibility. Items found slightly after being lost
-    score highest; items found long before being lost are penalized.
-    """
+    """Evaluates timestamp compatibility between lost and found events."""
     try:
         t_lost = datetime.fromisoformat(lost_time_str)
         t_found = datetime.fromisoformat(found_time_str)
@@ -116,23 +92,19 @@ def compute_time_similarity(lost_time_str, found_time_str):
 
         if diff_hours < -24:
             return 0.1
-        elif -24 <= diff_hours < 0:
+        if -24 <= diff_hours < 0:
             return 0.75
-        elif 0 <= diff_hours <= 48:
+        if 0 <= diff_hours <= 48:
             return 1.0
-        elif diff_hours <= 168:
+        if diff_hours <= 168:
             return 0.8
-        else:
-            return 0.5
+        return 0.5
     except Exception:
         return 0.5
 
 
 def evaluate_match(lost_item, found_item):
-    """
-    Combines Category, Description NLP, Image Vision, Location, and Timestamp
-    into a weighted percentage match score and human-readable reasons.
-    """
+    """Combines Category, Description, Image, Location, and Timestamp into a weighted score."""
     reasons = []
 
     cat_match = 1.0 if lost_item["category"].lower() == found_item["category"].lower() else 0.0
