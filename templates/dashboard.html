@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block content %}
+{% set open_items = my_items|selectattr('status', 'equalto', 'open')|list|length %}
+{% set matched_items = my_items|selectattr('status', 'equalto', 'matched')|list|length %}
+{% set recovered_items = my_items|selectattr('status', 'equalto', 'recovered')|list|length %}
+
+<section class="dashboard-heading">
+    <div>
+        <p class="eyebrow">YOUR CASE CENTER</p>
+        <h1>Detective dashboard</h1>
+        <p class="dashboard-intro">Track your reports, review potential matches, and coordinate a safe recovery.</p>
+    </div>
+    <div class="dashboard-actions">
+        <a class="btn btn-outline" href="{{ url_for('report_item', report_type='lost') }}">Report lost item</a>
+        <a class="btn btn-primary" href="{{ url_for('report_item', report_type='found') }}">Report found item</a>
+    </div>
+</section>
+
+<section class="dashboard-stats" aria-label="Your case summary">
+    <article class="dashboard-stat">
+        <span class="stat-label">Open reports</span>
+        <strong>{{ open_items }}</strong>
+        <span class="stat-detail">Still looking for a match</span>
+    </article>
+    <article class="dashboard-stat">
+        <span class="stat-label">Potential matches</span>
+        <strong>{{ matches|length }}</strong>
+        <span class="stat-detail">AI-identified cases to review</span>
+    </article>
+    <article class="dashboard-stat">
+        <span class="stat-label">Reports matched</span>
+        <strong>{{ matched_items }}</strong>
+        <span class="stat-detail">Connected to a potential match</span>
+    </article>
+    <article class="dashboard-stat">
+        <span class="stat-label">Items recovered</span>
+        <strong>{{ recovered_items }}</strong>
+        <span class="stat-detail">Cases successfully closed</span>
+    </article>
+</section>
+
+<div class="dashboard-columns">
+    <section class="dashboard-section" aria-labelledby="matches-heading">
+        <div class="section-heading">
+            <div>
+                <p class="eyebrow">AI DETECTIVE</p>
+                <h2 id="matches-heading">Potential matches</h2>
+            </div>
+            {% if matches %}
+                <span class="section-count">{{ matches|length }} case{% if matches|length != 1 %}s{% endif %}</span>
+            {% endif %}
+        </div>
+
+        {% for m in matches %}
+            <article class="match-card">
+                <div class="match-topline">
+                    <span class="match-label">Lost &amp; found report pair</span>
+                    <span class="score-pill">{{ m.similarity_score|round|int }}% match</span>
+                </div>
+                <div class="match-items">
+                    <div class="match-item">
+                        {% if m.lost_img %}
+                            <img src="{{ url_for('static', filename='uploads/' + m.lost_img) }}" alt="Photo of {{ m.lost_title }}">
+                        {% else %}
+                            <div class="match-image-placeholder" aria-hidden="true">LOST</div>
+                        {% endif %}
+                        <div>
+                            <span class="tag tag-lost">Lost</span>
+                            <h3>{{ m.lost_title }}</h3>
+                            <p>{{ m.lost_loc }}</p>
+                        </div>
+                    </div>
+                    <span class="match-connector" aria-hidden="true">↔</span>
+                    <div class="match-item">
+                        {% if m.found_img %}
+                            <img src="{{ url_for('static', filename='uploads/' + m.found_img) }}" alt="Photo of {{ m.found_title }}">
+                        {% else %}
+                            <div class="match-image-placeholder match-image-found" aria-hidden="true">FOUND</div>
+                        {% endif %}
+                        <div>
+                            <span class="tag tag-found">Found</span>
+                            <h3>{{ m.found_title }}</h3>
+                            <p>{{ m.found_loc }}</p>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="match-reason"><strong>Why it matched</strong>{{ m.match_reasons }}</p>
+
+                <ol class="case-steps" aria-label="Case progress">
+                    <li class="step-complete">Match identified</li>
+                    <li class="{% if m.verification_status in ('verified', 'recovered') %}step-complete{% elif m.verification_status == 'rejected' %}step-attention{% else %}step-current{% endif %}">
+                        {% if m.verification_status == 'rejected' %}Answer needs another try{% elif m.verification_status in ('verified', 'recovered') %}Owner verified{% else %}Verify ownership{% endif %}
+                    </li>
+                    <li class="{% if m.verification_status == 'recovered' %}step-complete{% elif m.verification_status == 'verified' %}step-current{% endif %}">Arrange handover</li>
+                </ol>
+
+                {% if m.verification_status == 'recovered' %}
+                    <div class="case-message case-success">
+                        <strong>Case closed</strong>
+                        <span>This item has been marked as recovered. Thanks for helping reunite it with its owner.</span>
+                    </div>
+                {% elif m.verification_status == 'verified' %}
+                    <div class="case-message case-success">
+                        <strong>Ownership verified</strong>
+                        <span>Coordinate the handover using the contact details below.</span>
+                    </div>
+                    <div class="contact-grid">
+                        <div><strong>Owner</strong><span>{{ m.lost_owner_name }}</span><a href="tel:{{ m.lost_owner_phone }}">{{ m.lost_owner_phone }}</a><a href="mailto:{{ m.lost_owner_email }}">{{ m.lost_owner_email }}</a></div>
+                        <div><strong>Finder</strong><span>{{ m.finder_name }}</span><a href="tel:{{ m.finder_phone }}">{{ m.finder_phone }}</a><a href="mailto:{{ m.finder_email }}">{{ m.finder_email }}</a></div>
+                    </div>
+                    <form method="POST" action="{{ url_for('mark_recovered', match_id=m.id) }}">
+                        <button type="submit" class="btn btn-success">Mark item as recovered</button>
+                    </form>
+                {% elif session['user_id'] == m.lost_user_id %}
+                    <div class="verification-panel">
+                        <p class="verification-title">Confirm it belongs to you</p>
+                        <p class="verification-question"><strong>Finder asks:</strong> {{ m.verification_question or 'Describe a unique detail about this item.' }}</p>
+                        {% if m.verification_status == 'rejected' %}
+                            <p class="verification-hint">That answer didn't match. Try again with the specific detail only the owner would know.</p>
+                        {% else %}
+                            <p class="verification-hint">Your answer is shared only for this ownership check.</p>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('verify_match', match_id=m.id) }}" class="verification-form">
+                            <label class="sr-only" for="answer-{{ m.id }}">Your answer</label>
+                            <input id="answer-{{ m.id }}" type="text" name="claimant_answer" required placeholder="Enter your answer">
+                            <button type="submit" class="btn btn-primary">Verify ownership</button>
+                        </form>
+                    </div>
+                {% else %}
+                    <div class="case-message case-pending">
+                        <strong>Waiting for owner verification</strong>
+                        <span>The owner has been asked to answer the finder's question. Contact details remain private until ownership is verified.</span>
+                    </div>
+                {% endif %}
+            </article>
+        {% else %}
+            <div class="empty-state">
+                <span class="empty-icon" aria-hidden="true">01</span>
+                <h3>No potential matches yet</h3>
+                <p>When a report looks similar to yours, the detective will compare its details and notify you here.</p>
+                <a href="{{ url_for('report_item', report_type='lost') }}">Create a lost-item report</a>
+            </div>
+        {% endfor %}
+    </section>
+
+    <aside class="dashboard-sidebar">
+        <section class="dashboard-section notifications-section" aria-labelledby="notifications-heading">
+            <div class="section-heading">
+                <div>
+                    <p class="eyebrow">CASE UPDATES</p>
+                    <h2 id="notifications-heading">Notifications</h2>
+                </div>
+                {% if notifications %}
+                    <span class="section-count">{{ notifications|length }}</span>
+                {% endif %}
+            </div>
+            {% for note in notifications %}
+                <article class="notification-item">
+                    <span class="notification-dot" aria-hidden="true"></span>
+                    <div>
+                        <p>{{ note.message }}</p>
+                        <time>{{ note.created_at }}</time>
+                    </div>
+                </article>
+            {% else %}
+                <p class="sidebar-empty">No updates yet. We'll let you know when a potential match is found.</p>
+            {% endfor %}
+        </section>
+
+        <section class="dashboard-section workflow-card" aria-labelledby="workflow-heading">
+            <p class="eyebrow">HOW IT WORKS</p>
+            <h2 id="workflow-heading">From report to reunion</h2>
+            <ol>
+                <li><span>1</span><div><strong>We compare reports</strong><p>Descriptions, images, dates, and locations help surface likely matches.</p></div></li>
+                <li><span>2</span><div><strong>The owner verifies</strong><p>A private question helps confirm ownership before contact details are shared.</p></div></li>
+                <li><span>3</span><div><strong>You coordinate recovery</strong><p>Once verified, both people can arrange a safe handover.</p></div></li>
+            </ol>
+        </section>
+    </aside>
+</div>
+
+<section class="dashboard-section reports-section" aria-labelledby="reports-heading">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">YOUR ACTIVITY</p>
+            <h2 id="reports-heading">My reports</h2>
+        </div>
+        <a class="text-link" href="{{ url_for('browse') }}">Browse all reports</a>
+    </div>
+    <div class="items-grid dashboard-items-grid">
+        {% for item in my_items %}
+            <article class="item-card">
+                {% if item.image_filename %}
+                    <img src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="Photo of {{ item.title }}">
+                {% else %}
+                    <div class="report-image-placeholder" aria-hidden="true">{{ item.report_type|upper }} REPORT</div>
+                {% endif %}
+                <div class="item-body">
+                    <span class="tag tag-{{ item.report_type }}">{{ item.report_type }}</span>
+                    <span class="tag tag-status-{{ item.status }}">{{ item.status }}</span>
+                    <h3>{{ item.title }}</h3>
+                    <p class="report-meta">{{ item.location }}</p>
+                    <p class="report-meta">{{ item.event_time.replace('T', ' ') }}</p>
+                </div>
+            </article>
+        {% else %}
+            <div class="empty-state reports-empty">
+                <h3>You haven't reported an item yet</h3>
+                <p>Start a report so the detective can look for a match.</p>
+                <a href="{{ url_for('report_item', report_type='lost') }}">Report a lost item</a>
+                <span>or</span>
+                <a href="{{ url_for('report_item', report_type='found') }}">Report a found item</a>
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endblock %}

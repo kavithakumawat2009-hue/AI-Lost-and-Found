@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+    <h1>AI-Powered Lost &amp; Found Detective</h1>
+    <p>Report lost or found belongings with photos, timestamps, and locations. Our AI engine compares visual color signatures, descriptions, and timelines to reunite items with their rightful owners.</p>
+    <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+        <a href="{{ url_for('report_item', report_type='lost') }}" class="btn btn-danger">I Lost Something</a>
+        <a href="{{ url_for('report_item', report_type='found') }}" class="btn btn-success">I Found Something</a>
+        <a href="{{ url_for('browse') }}" class="btn btn-outline">Browse All Reports</a>
+    </div>
+</section>
+
+<section class="stats-grid">
+    <div class="stat-card">
+        <h2>{{ stats.lost }}</h2>
+        <p>Lost Items Reported</p>
+    </div>
+    <div class="stat-card">
+        <h2>{{ stats.found }}</h2>
+        <p>Found Items Logged</p>
+    </div>
+    <div class="stat-card">
+        <h2>{{ stats.recovered }}</h2>
+        <p>Items Successfully Recovered</p>
+    </div>
+</section>
+
+<h2>Recent Reports</h2>
+<div class="items-grid">
+    {% for item in recent_items %}
+        <div class="item-card">
+            {% if item.image_filename %}
+                <img src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}">
+            {% else %}
+                <img src="https://placehold.co/400x250/e2e8f0/475569?text=No+Image" alt="No image">
+            {% endif %}
+            <div class="item-body">
+                <span class="tag tag-{{ item.report_type }}">{{ item.report_type }}</span>
+                {% if item.status == 'recovered' %}
+                    <span class="tag tag-recovered">Recovered</span>
+                {% endif %}
+                <h3>{{ item.title }}</h3>
+                <p style="font-size: 0.9rem; color: #475569; margin: 0.4rem 0;">{{ item.description[:90] }}...</p>
+                <p style="font-size: 0.85rem;"><strong>📍 Location:</strong> {{ item.location }}</p>
+                <p style="font-size: 0.85rem;"><strong>🕒 Time:</strong> {{ item.event_time.replace('T', ' ') }}</p>
+            </div>
+        </div>
+    {% else %}
+        <p>No items reported yet. Be the first to report a lost or found item!</p>
+    {% endfor %}
+</div>
+{% endblock %}

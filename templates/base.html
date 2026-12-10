@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Lost &amp; Found Detective</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="{{ url_for('index') }}" class="brand">🔍 The Lost &amp; Found Detective</a>
+        <div class="nav-links">
+            <a href="{{ url_for('index') }}">Home</a>
+            <a href="{{ url_for('browse') }}">Browse Items</a>
+            {% if current_user_name %}
+                <a href="{{ url_for('report_item', report_type='lost') }}">Report Lost</a>
+                <a href="{{ url_for('report_item', report_type='found') }}">Report Found</a>
+                <a href="{{ url_for('dashboard') }}">
+                    Dashboard
+                    {% if unread_count > 0 %}
+                        <span class="badge-count">{{ unread_count }}</span>
+                    {% endif %}
+                </a>
+                <a href="{{ url_for('logout') }}">Logout ({{ current_user_name }})</a>
+            {% else %}
+                <a href="{{ url_for('login') }}">Login</a>
+                <a href="{{ url_for('register') }}" class="btn btn-primary">Register</a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <main class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

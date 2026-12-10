@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 style="margin-bottom: 1rem;">Browse All Lost &amp; Found Reports</h2>
+
+<form method="GET" class="filter-bar">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search title, keyword, or location..." style="flex: 1; min-width: 220px;">
+    <select name="type">
+        <option value="all" {% if filter_type == 'all' %}selected{% endif %}>All Reports</option>
+        <option value="lost" {% if filter_type == 'lost' %}selected{% endif %}>Lost Only</option>
+        <option value="found" {% if filter_type == 'found' %}selected{% endif %}>Found Only</option>
+    </select>
+    <button type="submit" class="btn btn-primary">Filter</button>
+</form>
+
+<div class="items-grid">
+    {% for item in items %}
+        <div class="item-card">
+            {% if item.image_filename %}
+                <img src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}">
+            {% else %}
+                <img src="https://placehold.co/400x250/e2e8f0/475569?text=No+Image" alt="No image">
+            {% endif %}
+            <div class="item-body">
+                <span class="tag tag-{{ item.report_type }}">{{ item.report_type }}</span>
+                <span class="tag" style="background: #f1f5f9; color: #334155;">{{ item.status }}</span>
+                <h3>{{ item.title }}</h3>
+                <p style="font-size: 0.9rem; color: #475569; margin: 0.4rem 0;">{{ item.description }}</p>
+                <p style="font-size: 0.85rem;"><strong>Category:</strong> {{ item.category }}</p>
+                <p style="font-size: 0.85rem;"><strong>📍 Location:</strong> {{ item.location }}</p>
+                <p style="font-size: 0.85rem;"><strong>🕒 Time:</strong> {{ item.event_time.replace('T', ' ') }}</p>
+                <p style="font-size: 0.8rem; color: #64748b; margin-top: 0.4rem;">Reported by {{ item.reporter_name }}</p>
+            </div>
+        </div>
+    {% else %}
+        <p>No matching items found.</p>
+    {% endfor %}
+</div>
+{% endblock %}

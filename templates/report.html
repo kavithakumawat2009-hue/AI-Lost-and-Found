@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="form-box">
+    <h2 style="margin-bottom: 0.5rem;">
+        {% if report_type == 'lost' %}🔴 Report a Lost Item{% else %}🟢 Report a Found Item{% endif %}
+    </h2>
+    <p style="color: #64748b; margin-bottom: 1.25rem; font-size: 0.9rem;">
+        Provide accurate details and a photo so our AI Detective can match it automatically.
+    </p>
+
+    <form method="POST" enctype="multipart/form-data">
+        <div class="form-group">
+            <label>Item Title</label>
+            <input type="text" name="title" required placeholder="e.g., Blue Dell Laptop Bag">
+        </div>
+
+        <div class="form-group">
+            <label>Category</label>
+            <select name="category" required>
+                <option value="Electronics">Electronics (Phone, Laptop, Earbuds)</option>
+                <option value="Bags & Wallets">Bags, Backpacks &amp; Wallets</option>
+                <option value="ID & Documents">ID Cards, Keys &amp; Documents</option>
+                <option value="Accessories">Watches, Glasses &amp; Jewelry</option>
+                <option value="Books & Stationery">Books &amp; Stationery</option>
+                <option value="Other">Other</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Detailed Description (brand, color, scratches, stickers, contents)</label>
+            <textarea name="description" rows="3" required placeholder="Describe unique details..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>Location {% if report_type == 'lost' %}Last Seen{% else %}Found{% endif %}</label>
+            <input type="text" name="location" required placeholder="e.g., Main Library 2nd Floor">
+        </div>
+
+        <div class="form-group">
+            <label>Date &amp; Time {% if report_type == 'lost' %}Lost{% else %}Found{% endif %}</label>
+            <input type="datetime-local" name="event_time" required>
+        </div>
+
+        <div class="form-group">
+            <label>Upload Item Photo (AI extracts visual color signature)</label>
+            <input type="file" name="image" accept="image/*">
+        </div>
+
+        {% if report_type == 'found' %}
+            <hr style="margin: 1.25rem 0; border: 0; border-top: 1px solid #e2e8f0;">
+            <h3 style="font-size: 1.05rem; margin-bottom: 0.5rem;">🔐 Ownership Verification Question</h3>
+            <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 0.8rem;">
+                Ask a secret question only the true owner can answer (e.g., wallpaper image, keychain name, or item inside).
+            </p>
+            <div class="form-group">
+                <label>Verification Question</label>
+                <input type="text" name="verification_question" required placeholder="e.g., What sticker is on the front pocket?">
+            </div>
+            <div class="form-group">
+                <label>Expected Secret Answer</label>
+                <input type="text" name="verification_answer" required placeholder="e.g., NASA rocket sticker">
+            </div>
+        {% endif %}
+
+        <button type="submit" class="btn btn-primary" style="width: 100%;">
+            Submit Report &amp; Run AI Scan
+        </button>
+    </form>
+</div>
+{% endblock %}
